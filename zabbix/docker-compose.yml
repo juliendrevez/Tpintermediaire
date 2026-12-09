@@ -1,0 +1,66 @@
+services:
+  zabbix-db:
+    image: mariadb:11
+    container_name: zabbix_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: utilisateur
+      MYSQL_PASSWORD: SISR2026!
+      MYSQL_ROOT_PASSWORD: SISR2026!
+    volumes:
+      - zabbix_db_data:/var/lib/mysql
+    networks:
+      - zabbix_net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  zabbix-server:
+    image: zabbix/zabbix-server-mysql:alpine-7.0-latest
+    container_name: zabbix_server
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: zabbix-db
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: utilisateur
+      MYSQL_PASSWORD: SISR2026!
+    ports:
+      - "10051:10051"
+    volumes:
+      - zabbix_server_data:/var/lib/zabbix
+    networks:
+      - zabbix_net
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-mysql:alpine-7.0-latest
+    container_name: zabbix_web
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    environment:
+      DB_SERVER_HOST: zabbix-db
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: utilisateur
+      MYSQL_PASSWORD: SISR2026!
+      PHP_TZ: Europe/Paris
+      ZBX_SERVER_HOST: zabbix-server
+    ports:
+      - "8081:8080"
+    networks:
+      - zabbix_net
+
+volumes:
+  zabbix_db_data:
+  zabbix_server_data:
+
+networks:
+  zabbix_net:
